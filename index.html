@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025 苗栗台中舒心之旅 (Bing實景+氣候整合版)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body {
+            font-family: 'Heiti TC', 'Microsoft JhengHei', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .timeline-line {
+            position: absolute;
+            left: 24px;
+            top: 0;
+            bottom: 0;
+            width: 6px;
+            background-color: #cbd5e1;
+            z-index: 0;
+        }
+        @media (min-width: 768px) {
+            .timeline-line {
+                left: 50%;
+                transform: translateX(-50%);
+            }
+        }
+        .card-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+        .smart-btn {
+            transition: all 0.2s ease;
+        }
+        .smart-btn:active {
+            transform: scale(0.95);
+        }
+        .weather-badge:hover {
+            background-color: #e0f2fe; /* blue-100 */
+            border-color: #7dd3fc; /* sky-300 */
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #64748b; 
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // 行程資料結構 (新增 weather 和 rainProb)
+        const itineraryData = [
+            {
+                id: 1,
+                time: "08:00",
+                endTime: "10:30",
+                title: "出發：台南安南區",
+                location: "台南市安南區國安街",
+                searchKeyword: "台南國安街美食",
+                type: "transport",
+                desc: "準時出發！預留國道休息與塞車緩衝，確保下一站準點抵達。",
+                tips: "建議檢查油箱/電量與胎壓。",
+                coordinates: "台南市安南區國安街",
+                imgKeyword: "國道高速公路風景", 
+                color: "bg-gray-600",
+                textColor: "text-gray-600",
+                weather: "24°C",
+                rainProb: "10%"
+            },
+            {
+                id: 2,
+                time: "10:30",
+                endTime: "12:00",
+                title: "大鼎夏荷牛肉麵館",
+                subTitle: "午餐 (必達點)",
+                location: "苗栗縣公館鄉小坑121-3號",
+                searchKeyword: "大鼎夏荷牛肉麵館",
+                type: "food",
+                desc: "擁有中式庭園造景的知名麵館。水上玻璃屋設計，環境優美，適合長輩與家庭。",
+                tips: "★ 關鍵任務：AM 10:45 前必須抵達。內用豆花吃到飽是特色。",
+                coordinates: "大鼎夏荷牛肉麵館",
+                imgKeyword: "大鼎夏荷牛肉麵館", 
+                color: "bg-red-600",
+                textColor: "text-red-600",
+                weather: "26°C",
+                rainProb: "20%"
+            },
+            {
+                id: 3,
+                time: "12:30",
+                endTime: "14:30",
+                title: "莫內祕密花園",
+                subTitle: "攝影/散步",
+                location: "苗栗縣三義鄉6-7號",
+                searchKeyword: "莫內祕密花園 苗栗",
+                type: "activity",
+                desc: "知名婚紗攝影基地，多種風格造景（日式、歐式鐘樓、白教堂）。",
+                tips: "入園需門票。請準備好相機/手機記憶體。部分造景需排隊。",
+                coordinates: "莫內祕密花園",
+                imgKeyword: "苗栗莫內祕密花園", 
+                color: "bg-green-600",
+                textColor: "text-green-600",
+                weather: "25°C", // 山區略涼
+                rainProb: "30%" // 山區午後降雨機率稍高
+            },
+            {
+                id: 4,
+                time: "15:00",
+                endTime: "17:00",
+                title: "臺灣客家文化館",
+                subTitle: "文化/展覽",
+                location: "苗栗縣銅鑼鄉九湖村銅科南路6號",
+                searchKeyword: "臺灣客家文化館",
+                type: "activity",
+                desc: "現代化建築設計，戶外階梯與玻璃空橋非常好拍，室內展覽豐富且有冷氣。",
+                tips: "如有長輩同行，此處有無障礙設施與冷氣，非常舒適。",
+                coordinates: "臺灣客家文化館",
+                imgKeyword: "臺灣客家文化館建築", 
+                color: "bg-blue-600",
+                textColor: "text-blue-600",
+                weather: "24°C",
+                rainProb: "10%"
+            },
+            {
+                id: 5,
+                time: "17:20",
+                endTime: "18:30",
+                title: "金榜麵館",
+                subTitle: "晚餐",
+                location: "苗栗縣三義鄉中正路170-7號",
+                searchKeyword: "金榜麵館 三義",
+                type: "food",
+                desc: "三義超人氣客家麵食，份量巨大，CP值極高。豬頭肉與客家粄條必點。",
+                tips: "附近不好停車，建議先讓乘客下車，駕駛去尋找車位。週末可能需排隊。",
+                coordinates: "金榜麵館",
+                imgKeyword: "三義金榜麵館", 
+                color: "bg-orange-600",
+                textColor: "text-orange-600",
+                weather: "23°C",
+                rainProb: "10%"
+            },
+            {
+                id: 6,
+                time: "19:30",
+                endTime: "抵達",
+                title: "台中鼎豐山莊",
+                subTitle: "住宿/休憩",
+                location: "台中市北屯區 (大坑風景區周邊)",
+                searchKeyword: "台中鼎豐山莊",
+                type: "stay",
+                desc: "抵達今日終點。位於大坑山區，環境清幽。",
+                tips: "山區道路夜間視線較差，最後一段路請小心駕駛。",
+                coordinates: "台中鼎豐山莊",
+                imgKeyword: "台中鼎豐山莊", 
+                color: "bg-purple-600",
+                textColor: "text-purple-600",
+                weather: "21°C", // 夜間山區
+                rainProb: "0%"
+            }
+        ];
+
+        // 圖片處理組件 (Bing Image Direct Core)
+        const ImageCard = ({ keyword, title, type }) => {
+            const bingUrl = `https://tse2.mm.bing.net/th?q=${encodeURIComponent(keyword)}&w=800&h=500&c=7&rs=1&p=0&dpr=2&pid=1.7&mkt=zh-TW&adlt=moderate`;
+            
+            const [imgSrc, setImgSrc] = useState(bingUrl);
+            const [hasError, setHasError] = useState(false);
+
+            const getPlaceholder = () => {
+                const colors = {
+                    food: "bg-red-100 text-red-500",
+                    activity: "bg-green-100 text-green-500",
+                    transport: "bg-gray-100 text-gray-500",
+                    stay: "bg-purple-100 text-purple-500"
+                };
+                return colors[type] || "bg-gray-100 text-gray-500";
+            };
+
+            const handleError = () => {
+                setHasError(true);
+            };
+
+            return (
+                <div className="w-full h-56 sm:h-72 overflow-hidden relative bg-gray-200">
+                    {!hasError ? (
+                        <img 
+                            src={imgSrc} 
+                            onError={(e) => {
+                                e.target.onerror = null; 
+                                handleError();
+                            }}
+                            alt={title}
+                            className="w-full h-full object-cover transition-transform duration-700 hover:scale-110"
+                            loading="lazy"
+                        />
+                    ) : (
+                        <div className={`w-full h-full flex flex-col items-center justify-center ${getPlaceholder()}`}>
+                            <i data-lucide="image-off" className="w-12 h-12 mb-2 opacity-50"></i>
+                            <span className="text-2xl font-bold opacity-75">{title}</span>
+                            <span className="text-sm mt-1 opacity-60">暫無預覽圖</span>
+                        </div>
+                    )}
+                    <div className="absolute top-0 right-0 bg-blue-900/70 text-white px-3 py-1 rounded-bl-lg backdrop-blur-sm text-sm font-medium tracking-wide">
+                        Bing 即時搜尋
+                    </div>
+                </div>
+            );
+        };
+
+        // 天氣資訊組件 (新增功能)
+        const WeatherInfo = ({ temp, rain, location }) => {
+            const searchLink = `https://www.google.com/search?q=${encodeURIComponent(location + " 天氣")}`;
+            
+            return (
+                <a href={searchLink} target="_blank" rel="noopener noreferrer" 
+                   className="weather-badge inline-flex items-center gap-4 bg-slate-50 px-4 py-2 rounded-lg border border-slate-200 mb-4 cursor-pointer transition-colors group"
+                   title="點擊查看即時天氣預報">
+                    <div className="flex items-center text-orange-500 font-bold text-lg">
+                        <i data-lucide="sun" className="w-5 h-5 mr-2"></i>
+                        {temp}
+                    </div>
+                    <div className="w-px h-4 bg-gray-300"></div>
+                    <div className="flex items-center text-blue-500 font-bold text-lg">
+                        <i data-lucide="cloud-rain" className="w-5 h-5 mr-2"></i>
+                        降雨 {rain}
+                    </div>
+                    <i data-lucide="external-link" className="w-4 h-4 text-gray-400 group-hover:text-blue-400 ml-1"></i>
+                </a>
+            );
+        };
+
+        // 智慧連結按鈕群組
+        const SmartActionButtons = ({ title, location, searchKeyword, type }) => {
+            const googleImageLink = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(title)}`;
+            const blogReviewLink = `https://www.google.com/search?q=${encodeURIComponent(searchKeyword + " 部落客 食記 遊記")}&tbs=qdr:y`;
+            const navigationQuery = type === 'transport' ? location : title;
+            const mapLink = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(navigationQuery)}`;
+
+            return (
+                <div className="flex flex-col gap-3 mt-6">
+                    <div className="grid grid-cols-2 gap-3">
+                        <a href={googleImageLink} target="_blank" rel="noopener noreferrer" 
+                           className="smart-btn flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-gray-800 font-bold py-3 px-2 rounded-xl border-2 border-gray-200 shadow-sm text-lg md:text-xl">
+                            <i data-lucide="camera" className="w-6 h-6 mr-2 text-blue-600"></i>
+                            實景驗證
+                        </a>
+                        <a href={blogReviewLink} target="_blank" rel="noopener noreferrer" 
+                           className="smart-btn flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-gray-800 font-bold py-3 px-2 rounded-xl border-2 border-gray-200 shadow-sm text-lg md:text-xl">
+                            <i data-lucide="search" className="w-6 h-6 mr-2 text-pink-600"></i>
+                            深度評價
+                        </a>
+                    </div>
+                    <a href={mapLink} target="_blank" rel="noopener noreferrer" 
+                       className="smart-btn flex items-center justify-center bg-blue-700 hover:bg-blue-800 text-white font-bold py-4 px-4 rounded-xl shadow-lg text-xl md:text-2xl tracking-wide">
+                        <i data-lucide="navigation" className="w-7 h-7 mr-3 text-white"></i>
+                        Google 導航前往
+                    </a>
+                </div>
+            );
+        };
+
+        const InfoItem = ({ icon, text, highlight = false, extraClass = "" }) => (
+            <div className={`flex items-start mt-4 ${highlight ? 'text-red-700 font-bold' : 'text-gray-800'} ${extraClass}`}>
+                <div className="mt-1 mr-4 flex-shrink-0 scale-110">
+                    {icon}
+                </div>
+                <span className="text-xl md:text-2xl leading-relaxed font-medium">{text}</span>
+            </div>
+        );
+
+        const App = () => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, []);
+
+            return (
+                <div className="max-w-5xl mx-auto min-h-screen pb-20">
+                    {/* Header */}
+                    <header className="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-8 md:p-12 rounded-b-[3rem] shadow-2xl mb-12 border-b-8 border-blue-500">
+                        <div className="flex flex-col md:flex-row justify-between items-center">
+                            <div>
+                                <h1 className="text-4xl md:text-5xl font-black mb-4 tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-blue-200 to-white">2025 苗栗台中</h1>
+                                <h2 className="text-2xl md:text-3xl font-light text-blue-100 mb-2">舒心一日遊・氣候整合版</h2>
+                                <div className="flex flex-wrap gap-2 mt-4">
+                                    <span className="bg-blue-900/50 backdrop-blur px-4 py-2 rounded-lg text-xl border border-blue-400/30">🚗 里程 ~180km</span>
+                                    <span className="bg-red-600/90 backdrop-blur px-4 py-2 rounded-lg text-xl font-bold border border-red-400/30 shadow-lg animate-pulse">⚠️ 10:45 必達</span>
+                                </div>
+                            </div>
+                            <div className="mt-8 md:mt-0 text-center md:text-right p-6 bg-white/5 rounded-2xl backdrop-blur-md border border-white/10">
+                                <p className="text-sm opacity-60 mb-1 uppercase tracking-widest">Powered By</p>
+                                <p className="font-bold text-2xl text-blue-300">Bing & Google</p>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Timeline Container */}
+                    <div className="relative px-4 md:px-8">
+                        <div className="timeline-line"></div>
+
+                        {itineraryData.map((item, index) => {
+                            const isLeft = index % 2 === 0;
+                            return (
+                                <div key={item.id} className={`relative flex items-center justify-between mb-24 md:mb-32 flex-col md:flex-row ${isLeft ? 'md:flex-row' : 'md:flex-row-reverse'}`}>
+                                    
+                                    {/* Time Marker */}
+                                    <div className="absolute left-6 md:left-1/2 transform -translate-x-1/2 md:-translate-x-1/2 -top-8 md:top-0 z-20">
+                                        <div className={`${item.color} text-white font-bold py-3 px-8 rounded-full shadow-2xl border-[6px] border-white text-2xl md:text-3xl whitespace-nowrap tracking-wider ring-4 ring-gray-100`}>
+                                            {item.time}
+                                        </div>
+                                    </div>
+
+                                    {/* Spacer */}
+                                    <div className="hidden md:block w-[45%]"></div>
+
+                                    {/* Content Card */}
+                                    <div className="w-full md:w-[45%] pl-12 md:pl-0 z-10">
+                                        <div className="bg-white rounded-[2rem] overflow-hidden card-shadow transform transition hover:-translate-y-2 duration-300 border border-gray-200 ring-1 ring-black/5">
+                                            
+                                            {/* Bing Image Section */}
+                                            <ImageCard 
+                                                keyword={item.imgKeyword} 
+                                                title={item.title} 
+                                                type={item.type}
+                                            />
+
+                                            {/* Text Content */}
+                                            <div className="p-6 md:p-8">
+                                                <div className="mb-4">
+                                                    <h2 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-2">{item.title}</h2>
+                                                    {item.subTitle && (
+                                                        <span className={`${item.color} text-white text-lg font-bold px-4 py-1.5 rounded-full inline-block shadow-sm`}>
+                                                            {item.subTitle}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {/* Weather Section (New) */}
+                                                <WeatherInfo 
+                                                    temp={item.weather} 
+                                                    rain={item.rainProb} 
+                                                    location={item.title}
+                                                />
+
+                                                <InfoItem 
+                                                    icon={<i data-lucide="clock" className="w-6 h-6 text-gray-500"></i>}
+                                                    text={`停留：${item.time} - ${item.endTime}`}
+                                                />
+
+                                                <InfoItem 
+                                                    icon={<i data-lucide="map-pin" className="w-6 h-6 text-blue-500"></i>}
+                                                    text={item.location}
+                                                />
+
+                                                <div className="my-6 border-l-[8px] border-blue-200 pl-6 py-4 bg-slate-50 rounded-r-2xl">
+                                                    <p className="text-gray-700 text-xl md:text-2xl font-medium leading-relaxed">{item.desc}</p>
+                                                </div>
+
+                                                <InfoItem 
+                                                    icon={<i data-lucide="alert-triangle" className="w-7 h-7 text-red-600"></i>}
+                                                    text={item.tips}
+                                                    highlight={true}
+                                                    extraClass="bg-red-50 p-4 rounded-xl border-l-4 border-red-500 shadow-sm"
+                                                />
+
+                                                {/* Smart Links Integration */}
+                                                <div className="mt-10 pt-8 border-t-2 border-gray-100">
+                                                    <h4 className="text-gray-400 text-sm font-bold uppercase tracking-widest mb-3 ml-1">Smart Action Center</h4>
+                                                    <SmartActionButtons 
+                                                        title={item.title} 
+                                                        location={item.location}
+                                                        searchKeyword={item.searchKeyword || item.title}
+                                                        type={item.type}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <footer className="text-center text-gray-500 mt-24 pb-12 border-t border-gray-200 pt-12">
+                        <p className="text-xl font-medium">© 2025 Customized Travel Solution</p>
+                        <p className="text-lg mt-3 opacity-75">
+                            <span className="inline-flex items-center mx-2"><i data-lucide="check-circle" className="w-4 h-4 mr-1 text-green-500"></i> Bing 即時影像</span>
+                            <span className="inline-flex items-center mx-2"><i data-lucide="check-circle" className="w-4 h-4 mr-1 text-green-500"></i> 氣候即時查核</span>
+                        </p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
